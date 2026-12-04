@@ -4,6 +4,7 @@ import os
 import re
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
 SCHEMAS_DIR = ROOT / "schemas"
@@ -22,10 +23,19 @@ def schema_versions(directory: Path = SCHEMAS_DIR) -> dict[int, Path]:
     return dict(sorted(found.items()))
 
 
-# Each version only appends optional fields with defaults, so it stays BACKWARD
-# compatible with the one before (tests/test_schemas.py checks it).
-LATEST_SCHEMA_VERSION = max(schema_versions())
-POSITIONS_SCHEMA = schema_versions()[LATEST_SCHEMA_VERSION]
+def __getattr__(name: str) -> Any:
+    # LATEST_SCHEMA_VERSION and POSITIONS_SCHEMA are looked up on first use, not at import:
+    # code that imports this module without schemas/ next to it (the Airflow maintenance
+    # job) must not fail. Each version only appends optional fields with defaults, so it
+    # stays BACKWARD compatible with the one before (tests/test_schemas.py checks it).
+    if name == "LATEST_SCHEMA_VERSION":
+        return max(schema_versions())
+    if name == "POSITIONS_SCHEMA":
+        versions = schema_versions()
+        return versions[max(versions)]
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
 # Reference data lives as dbt seeds; dbt loads them as tables in `reference`.
 AIRPORTS_CSV = ROOT / "dbt" / "seeds" / "airports.csv"
 

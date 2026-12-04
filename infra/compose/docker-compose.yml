@@ -65,8 +65,10 @@ services:
           "credentials": [{"accessKey": "$${S3_ACCESS_KEY}", "secretKey": "$${S3_SECRET_KEY}"}],
           "actions": ["Admin", "Read", "Write", "List", "Tagging"]}]}
         EOF
+        # Up to 200 volumes of 256 MB (50 GB). At 50 (12.5 GB) the warehouse ran out of
+        # writable volumes after two weeks without maintenance, and every write failed.
         exec weed server -ip=seaweedfs -ip.bind=0.0.0.0 -dir=/data \
-          -master.volumeSizeLimitMB=256 -volume.max=50 \
+          -master.volumeSizeLimitMB=256 -volume.max=200 \
           -s3 -s3.port=8333 -s3.config=/tmp/s3.json
     volumes:
       - seaweedfs-data:/data
@@ -334,6 +336,7 @@ services:
       - ../../dags:/opt/airflow/dags:ro
       - ../../dbt:/opt/airflow/dbt:ro
       - ../../src:/opt/airflow/src:ro
+      - ../../schemas:/opt/airflow/schemas:ro
       - airflow-logs:/opt/airflow/logs
     command:
       - bash
